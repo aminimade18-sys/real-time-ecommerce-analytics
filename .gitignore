@@ -1,0 +1,56 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Environment variables
+.env
+.env.*
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Logs
+*.log
+logs/
+
+# Data
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# Redis generated files
+redis/*.rdb
+redis/*.aof
+redis/*.log
+redis/**/nodes-*.conf
+redis/**/dump.rdb
+redis/**/appendonly.aof*
+
+# Spark
+spark-warehouse/
+metastore_db/
+*.crc
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Python distribution
+build/
+dist/
+*.egg-info/
+
+# Secrets
+*.pem
+*.key

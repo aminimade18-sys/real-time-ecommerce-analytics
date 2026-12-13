@@ -1,16 +1,41 @@
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+import logging
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
-from datetime import datetime, timezone
+from kafka.errors import KafkaError
+
+from api.kafka_producer import (
+    create_producer,
+    publish_order
+)
+
+
+logger = logging.getLogger(__name__)
+orders = {}
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    app.state.producer = create_producer()
+    print("Kafka Producer initialized", flush=True)
+
+    try:
+        yield
+    finally:
+        app.state.producer.close()
+        print("Kafka Producer closed", flush=True)
 
 
 app = FastAPI(
     title="Real-Time E-Commerce Analytics API",
     description="Real-time e-commerce order ingestion",
-    version="1.0.0"
+    version="1.1.0",
+    lifespan=lifespan
 )
 
 
-# Data model
 class Order(BaseModel):
     order_id: str = Field(min_length=1)
     customer_id: str = Field(min_length=1)
@@ -18,14 +43,9 @@ class Order(BaseModel):
     product_name: str = Field(min_length=1)
     category: str
     quantity: int = Field(gt=0)
-    price: float = Field(gt=0)
+    price: float = Field(gt=0, allow_inf_nan=False)
 
 
-# Temporary in-memory storage
-orders = {}
-
-
-# Health check
 @app.get("/health")
 def health_check():
     return {
@@ -34,7 +54,6 @@ def health_check():
     }
 
 
-# Create an order
 @app.post("/orders", status_code=201)
 def create_order(order: Order):
 
@@ -54,15 +73,29 @@ def create_order(order: Order):
         timezone.utc
     ).isoformat()
 
+    try:
+        kafka_metadata = publish_order(
+            app.state.producer,
+            order_data
+        )
+
+    except KafkaError as e:
+        logger.exception("Kafka publication failed")
+
+        raise HTTPException(
+            status_code=503,
+            detail="Kafka publication failed"
+        ) from e
+
     orders[order.order_id] = order_data
 
     return {
         "message": "Order created successfully",
-        "order": order_data
+        "order": order_data,
+        "kafka": kafka_metadata
     }
 
 
-# Retrieve an order
 @app.get("/orders/{order_id}")
 def get_order(order_id: str):
 
